@@ -141,13 +141,11 @@
   .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--gold),var(--gold-soft));border-radius:9px;transition:width .25s linear}
   .item.busy .bar i{background-size:200% 100%;background-image:linear-gradient(90deg,var(--gold) 0%,var(--gold-soft) 50%,var(--gold) 100%);animation:shimmer 1.2s linear infinite}
   @keyframes shimmer{to{background-position:-200% 0}}
-  .prep{display:flex;align-items:center;gap:14px;text-align:left;margin:0 0 16px;padding:14px 16px;border-radius:14px;background:rgba(248,210,48,.08);border:1px solid rgba(248,210,48,.3)}
+  .prep{display:flex;align-items:center;gap:14px;text-align:left;margin:14px 0 0;padding:14px 16px;border-radius:14px;background:rgba(248,210,48,.08);border:1px solid rgba(248,210,48,.3)}
   .prep b{display:block;font-size:15px;margin-bottom:3px}
   .prep span{display:block;font-size:13px;color:var(--muted);line-height:1.4;font-weight:500}
-  .spin{flex:none;width:30px;height:30px;border-radius:50%;border:3px solid rgba(248,210,48,.25);border-top-color:var(--gold);animation:spin 0.9s linear infinite}
-  @keyframes spin{to{transform:rotate(360deg)}}
-  .ready-pill{display:inline-flex;align-items:center;gap:6px;margin:0 0 12px;padding:6px 12px;border-radius:99px;background:rgba(130,214,160,.15);color:#a6e6bd;font-size:13px;font-weight:800}
-  .linkbtn{all:unset;cursor:pointer;color:var(--gold);font-weight:700;font-size:13px;text-decoration:underline;margin-top:10px;display:inline-block}
+  .prep .clock{flex:none;font-size:26px;line-height:1}
+  .prep span span{display:inline;font-size:inherit;color:#fff;font-weight:700}
   .item.done .bar i{background:#82d6a0}
   .item.done .status{color:#a6e6bd}
   .item.error .status{color:#ff8a8a}
@@ -309,12 +307,6 @@
         <div class="big"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></div>
         <h3>Shout-out saved! 🎉</h3>
         <p id="soShareIntro">Now let <b class="soName"></b> know! Send them a link where they can watch &amp; download it.</p>
-        <div class="prep" id="soPrep" hidden>
-          <div class="spin" aria-hidden="true"></div>
-          <div><b>Getting your video ready…</b><span>Google is preparing it for playback. This is often quick but can take up to 15 minutes. Keep this screen open and the send buttons will appear here.</span>
-            <button class="linkbtn" id="soSendAnyway" hidden>Send the link now anyway</button></div>
-        </div>
-        <div class="ready-pill" id="soReady" hidden>✓ Video ready to send</div>
         <div class="btns" id="soShareBtns">
           <a class="btn red" id="soSms" href="#">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8.5 8.5 0 0 1-12.3 7.6L3 21l1.5-5.2A8.5 8.5 0 1 1 21 12z"/></svg>
@@ -329,7 +321,13 @@
             More ways to share
           </button>
         </div>
-        <p class="hint" id="soShareHint">You'll pick them from your own contacts, and the message is already written for you. Heads up: it may take up to 15 minutes for the video to be ready on their end while the server finishes processing it.</p>
+        <div id="soShareHint">
+          <p class="hint">You'll pick them from your own contacts, and the message is already written for you.</p>
+          <div class="prep">
+            <div class="clock" aria-hidden="true">⏳</div>
+            <div><b>We're preparing the video…</b><span>It may take up to 15 minutes for <span class="soName"></span> to receive it because of video post-processing. Go ahead and send the link now; it will start playing on its own once the video is ready.</span></div>
+          </div>
+        </div>
         <div class="btns" style="margin-top:18px">
           <button class="btn ghost" id="soAnother">Send Another Shout-Out</button>
           <button class="back" data-go="home" style="justify-content:center">‹ Back to Home</button>
@@ -550,7 +548,6 @@ $('#soSend').addEventListener('click', async () => {
 /* After upload: hand the recipient's link to the sender's own Messages / Mail / share sheet */
 function setupShare(meta, id){
   document.querySelectorAll('.soName').forEach(el => el.textContent = meta.to);
-  clearTimeout(readyPoll); $('#soPrep').hidden = true; $('#soReady').hidden = true;
   const hasLink = !!id;
   ['#soShareBtns', '#soShareHint'].forEach(s => $(s).hidden = !hasLink);
   $('#soShareIntro').innerHTML = hasLink
@@ -568,38 +565,9 @@ function setupShare(meta, id){
   const more = $('#soMore');
   more.hidden = !navigator.share;
   more.onclick = () => navigator.share({ title: 'You got a shout-out! 🌟', text: msg + ' ' + note, url }).catch(() => {});
-  waitUntilReady(id);
 }
 
-/* Hold the send buttons until Google has finished processing the video, so the
-   recipient never sees "still being processed". Escape hatch after 75 seconds. */
-let readyPoll = null;
-function waitUntilReady(id){
-  clearTimeout(readyPoll);
-  const showButtons = (ready) => {
-    clearTimeout(readyPoll);
-    $('#soPrep').hidden = true;
-    $('#soReady').hidden = !ready;
-    ['#soShareBtns', '#soShareHint'].forEach(s => $(s).hidden = false);
-    if (ready) { celebrate(); if (navigator.vibrate) navigator.vibrate(60); }
-  };
-  ['#soShareBtns', '#soShareHint', '#soReady', '#soSendAnyway'].forEach(s => $(s).hidden = true);
-  $('#soPrep').hidden = false;
-  const t0 = Date.now();
-  $('#soSendAnyway').onclick = () => showButtons(false);
-  const check = async () => {
-    const waited = Date.now() - t0;
-    if (waited > 75000) $('#soSendAnyway').hidden = false;
-    if (waited > 300000) return showButtons(false);
-    try {
-      const r = await fetch(CONFIG.ENDPOINT + '?action=shoutout&id=' + encodeURIComponent(id)).then(r => r.json());
-      if (r.ok && r.ready) return showButtons(true);
-    } catch (e) { /* keep trying */ }
-    readyPoll = setTimeout(check, 5000);
-  };
-  readyPoll = setTimeout(check, 4000);
-}
-$('#soAnother').addEventListener('click', () => { clearTimeout(readyPoll); soTo.value = ''; soMsg.value = ''; soFile = null; soVideo.removeAttribute('src'); soStep(1); soTo.focus(); });
+$('#soAnother').addEventListener('click', () => { soTo.value = ''; soMsg.value = ''; soFile = null; soVideo.removeAttribute('src'); soStep(1); soTo.focus(); });
 
 /* ---------- gallery (locked until Monday) ---------- */
 const unlockAt = new Date(CONFIG.GALLERY_UNLOCK).getTime();

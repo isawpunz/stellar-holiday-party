@@ -86,6 +86,7 @@
   .opt-gallery.unlocked{background:linear-gradient(180deg,rgba(130,214,160,.16),rgba(130,214,160,.07));border:1px solid rgba(130,214,160,.55)}
   .opt-gallery.unlocked .icon{background:#82d6a0;color:var(--navy)}
   .opt-gallery.unlocked strong{color:#fff}
+  .notify-hint{color:var(--gold-soft)!important;font-weight:700}
   .shake{animation:shake .45s ease}
   @keyframes shake{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
 
@@ -104,7 +105,7 @@
   label.field{display:block;margin:0 0 14px}
   label.field span{display:block;font-size:12.5px;font-weight:700;color:var(--muted);margin:0 0 6px;letter-spacing:.02em}
   label.field span i{font-style:normal;font-weight:500;opacity:.75}
-  input[type=text],textarea{
+  input[type=text],input[type=tel],input[type=email],textarea{
     width:100%;font:inherit;font-size:16px;font-weight:600;color:#fff;
     background:rgba(5,9,28,.55);border:1px solid rgba(255,255,255,.16);border-radius:14px;padding:13px 14px;outline:none;
     transition:border-color .2s, box-shadow .2s;
@@ -113,6 +114,22 @@
   input::placeholder,textarea::placeholder{color:#6f78a3;font-weight:500}
   input:focus,textarea:focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(248,210,48,.18)}
   .invalid{border-color:var(--red)!important;box-shadow:0 0 0 3px rgba(255,49,50,.2)!important}
+  .nm{position:fixed;inset:0;z-index:70;display:flex;align-items:flex-end;justify-content:center;background:rgba(5,9,26,.66);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+  @media (min-width:560px){.nm{align-items:center;padding:24px}}
+  .nm-card{position:relative;width:100%;max-width:440px;max-height:92vh;overflow:auto;padding:26px 20px calc(22px + env(safe-area-inset-bottom));border-radius:24px 24px 0 0;background:linear-gradient(180deg,#16215a,#0d1640);border:1px solid rgba(255,255,255,.16);box-shadow:0 -10px 50px rgba(0,0,0,.5);animation:nmUp .28s ease}
+  @media (min-width:560px){.nm-card{border-radius:24px}}
+  @keyframes nmUp{from{transform:translateY(40px);opacity:0}}
+  .nm-x{position:absolute;top:12px;right:12px;width:36px;height:36px;border-radius:50%;border:0;background:rgba(255,255,255,.1);color:#fff;font-size:20px;line-height:1;cursor:pointer}
+  .nm-card h3{margin:0 0 6px;font-size:21px;font-weight:900;text-align:center}
+  .nm-card .lead{margin:0 0 18px;text-align:center;color:var(--muted);font-size:14.5px;line-height:1.45}
+  .nm-card .lead b{color:var(--gold)}
+  .nm-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .nm-or{margin:-2px 0 10px;font-size:12.5px;color:var(--muted);font-weight:600}
+  .nm-card .btn{width:100%;margin-top:6px}
+  .nm-fine{margin:12px 0 0;text-align:center;font-size:12px;color:#8f98c2;line-height:1.4}
+  .nm-done{text-align:center;padding:8px 0 4px}
+  .nm-done .big{font-size:46px;margin-bottom:6px}
+  .hp{position:absolute!important;left:-9999px;width:1px;height:1px;opacity:0}
 
   .btns{display:grid;gap:12px;margin-top:6px}
   .btn{
@@ -244,6 +261,7 @@
           <small id="galleryStatus">
             <span class="pill" id="galleryPill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Opens Mon, Dec 7 · 9:00 AM</span>
             <span class="countdown" id="countdown"></span>
+            <span class="countdown notify-hint" id="notifyHint">🔔 Tap to get notified when it opens</span>
           </small>
         </span>
         <span class="chev" aria-hidden="true">›</span>
@@ -381,6 +399,31 @@
 
 </div>
 
+<div class="nm" id="notifyModal" hidden role="dialog" aria-modal="true" aria-labelledby="nmTitle">
+  <div class="nm-card">
+    <button class="nm-x" id="nmClose" aria-label="Close">×</button>
+    <form id="nmForm" novalidate>
+      <h3 id="nmTitle">📸 Party pictures are coming!</h3>
+      <p class="lead">The gallery opens <b>Monday, Dec 7 at 9:00 AM</b>. Want a heads-up? We'll text or email you when it's ready.</p>
+      <div class="nm-row">
+        <label class="field"><span>First name</span><input type="text" id="nmFirst" autocomplete="given-name" maxlength="40" required></label>
+        <label class="field"><span>Last name <i>(optional)</i></span><input type="text" id="nmLast" autocomplete="family-name" maxlength="40"></label>
+      </div>
+      <p class="nm-or">Add a phone number, an email, or both:</p>
+      <label class="field"><span>Mobile number</span><input type="tel" id="nmPhone" autocomplete="tel" inputmode="tel" maxlength="20" placeholder="(555) 555-5555"></label>
+      <label class="field"><span>Email</span><input type="email" id="nmEmail" autocomplete="email" inputmode="email" maxlength="120" placeholder="you@example.com"></label>
+      <input class="hp" type="text" id="nmWebsite" tabindex="-1" autocomplete="off" aria-hidden="true">
+      <button class="btn green" type="submit" id="nmSubmit">Notify Me</button>
+      <p class="nm-fine">We'll only use this to let you know when the party pictures are ready.</p>
+    </form>
+    <div class="nm-done" id="nmDone" hidden>
+      <div class="big">🎉</div>
+      <h3>You're on the list!</h3>
+      <p class="lead" id="nmDoneMsg">We'll let you know Monday morning when the party pictures are ready.</p>
+      <button class="btn ghost" id="nmOk">Done</button>
+    </div>
+  </div>
+</div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
@@ -455,7 +498,7 @@ async function api(payload){
     const res = await fetch(CONFIG.ENDPOINT, { method:'POST', body: JSON.stringify(payload), signal: ctrl.signal }); // text/plain → no CORS preflight
     if (!res.ok) throw new Error('Network error ('+res.status+')');
     const data = await res.json();
-    if (!data.ok) { const err = new Error(data.error || 'Upload failed'); err.fatal = /too large|Only photos|must be a video/.test(data.error||''); throw err; }
+    if (!data.ok) { const err = new Error(data.error || 'Upload failed'); err.fatal = /too large|Only photos|must be a video|^Please/.test(data.error||''); throw err; }
     return data;
   } finally { clearTimeout(timer); inflight.delete(ctrl); }
 }
@@ -753,7 +796,7 @@ function updateGallery(){
   if (left <= 0){
     galleryBtn.classList.add('unlocked');
     $('#galleryPill').innerHTML = 'Now open – tap to view';
-    $('#countdown').textContent = '';
+    $('#countdown').textContent = ''; $('#notifyHint').hidden = true;
     return false;
   }
   const d = Math.floor(left/864e5), h = Math.floor(left%864e5/36e5), m = Math.floor(left%36e5/6e4);
@@ -762,17 +805,52 @@ function updateGallery(){
 }
 updateGallery(); setInterval(updateGallery, 20000);
 galleryBtn.addEventListener('click', async () => {
-  if (updateGallery()){
-    galleryBtn.classList.remove('shake'); void galleryBtn.offsetWidth; galleryBtn.classList.add('shake');
-    toast('The party gallery opens Monday, Dec 7 at 9:00 AM. Check back then! 📸', 4200);
-    return;
-  }
+  if (updateGallery()){ openNotify(); return; }
   if (!LIVE){ toast('Gallery link will open here once connected'); return; }
   try {
     const res = await fetch(CONFIG.ENDPOINT + '?action=gallery');
     const data = await res.json();
     if (data.ok && data.url) location.href = data.url; else toast('The gallery isn’t open yet – check back soon!');
   } catch(e){ toast('Couldn’t open the gallery. Please try again.'); }
+});
+
+/* ---------- "notify me when the gallery opens" ---------- */
+const nm = { box: $('#notifyModal'), first: $('#nmFirst'), last: $('#nmLast'), phone: $('#nmPhone'), email: $('#nmEmail') };
+function openNotify(){
+  if (!nm.first.value && !nm.last.value) {
+    const parts = (store.get('partyName') || '').trim().split(/\s+/).filter(Boolean);
+    if (parts.length) { nm.first.value = parts[0]; nm.last.value = parts.slice(1).join(' '); }
+  }
+  $('#nmForm').hidden = false; $('#nmDone').hidden = true;
+  nm.box.hidden = false; document.body.style.overflow = 'hidden';
+  setTimeout(() => (nm.first.value ? nm.phone : nm.first).focus({ preventScroll: true }), 250);
+}
+function closeNotify(){ nm.box.hidden = true; document.body.style.overflow = ''; }
+$('#nmClose').addEventListener('click', closeNotify);
+$('#nmOk').addEventListener('click', closeNotify);
+nm.box.addEventListener('click', e => { if (e.target === nm.box) closeNotify(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !nm.box.hidden) closeNotify(); });
+[nm.first, nm.phone, nm.email].forEach(el => el.addEventListener('input', () => { [nm.first, nm.phone, nm.email].forEach(x => x.classList.remove('invalid')); }));
+function phoneOk(v){ const d = v.replace(/\D/g, ''); return /^\s*\+/.test(v) ? d.length >= 8 && d.length <= 15 : (d.length === 10 || (d.length === 11 && d[0] === '1')); }
+$('#nmForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const first = nm.first.value.trim(), last = nm.last.value.trim(), phone = nm.phone.value.trim(), email = nm.email.value.trim();
+  const bad = (el, msg) => { el.classList.add('invalid'); el.focus(); toast(msg); };
+  if (!first) return bad(nm.first, 'Please enter your first name');
+  if (!phone && !email) { nm.email.classList.add('invalid'); return bad(nm.phone, 'Please add a phone number or email'); }
+  if (phone && !phoneOk(phone)) return bad(nm.phone, 'Please check your phone number');
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return bad(nm.email, 'Please check your email address');
+  const btn = $('#nmSubmit'); btn.disabled = true; btn.textContent = 'Saving…';
+  try {
+    if (LIVE) await retry(() => api({ action: 'notify', first, last, phone, email, website: $('#nmWebsite').value }), 3);
+    else await sleep(600);
+    store.set('notifySignedUp', '1');
+    const how = phone && email ? 'text and email you' : phone ? 'text you' : 'email you';
+    $('#nmDoneMsg').textContent = `Thanks, ${first}! We'll ${how} when the party pictures are ready on Monday.`;
+    $('#nmForm').hidden = true; $('#nmDone').hidden = false; celebrate();
+  } catch(err){
+    toast(/Please/.test(err.message) ? err.message : 'Couldn’t save that. Please try again.', 4200);
+  } finally { btn.disabled = false; btn.textContent = 'Notify Me'; }
 });
 
 /* ---------- starry sky + snowfall ---------- */

@@ -125,6 +125,7 @@
   .btn svg{width:22px;height:22px;flex:none}
   .btn.gold{background:var(--gold);color:var(--navy);box-shadow:0 10px 24px rgba(248,210,48,.25)}
   .btn.red{background:linear-gradient(160deg,var(--red),var(--red-dark));color:#fff;box-shadow:0 10px 24px rgba(255,49,50,.25)}
+  .btn.green{background:linear-gradient(160deg,#22c55e,#15803d);color:#fff;box-shadow:0 10px 24px rgba(34,197,94,.28)}
   .btn.ghost{background:rgba(255,255,255,.08);color:#fff;border:1px solid rgba(255,255,255,.18)}
   .btn[disabled]{opacity:.5;pointer-events:none}
   .hidden-input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
@@ -296,7 +297,7 @@
         </div>
         <div class="preview"><video id="soVideo" controls playsinline preload="metadata"></video></div>
         <div class="btns">
-          <button class="btn red" id="soSend">Send Shout-Out</button>
+          <button class="btn green" id="soSend">Send Shout-Out</button>
           <button class="btn ghost" id="soRetake">Retake</button>
         </div>
         <p class="hint">Keep this screen open while it uploads. If your phone locks, unlock it and the upload picks up where it left off.</p>

@@ -114,6 +114,29 @@
   input::placeholder,textarea::placeholder{color:#6f78a3;font-weight:500}
   input:focus,textarea:focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(248,210,48,.18)}
   .invalid{border-color:var(--red)!important;box-shadow:0 0 0 3px rgba(255,49,50,.2)!important}
+  .festive{margin-top:22px;padding-top:18px;border-top:1px solid rgba(255,255,255,.12)}
+  .festive h3{margin:0 0 4px;font-size:19px;font-weight:900}
+  .festive .hint{margin:0 0 12px}
+  .fx-pick{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 10px;margin-bottom:4px}
+  .fx-pick button{flex:none;width:52px;height:52px;padding:0;border-radius:10px;overflow:hidden;border:2px solid transparent;background:#000;cursor:pointer;opacity:.6}
+  .fx-pick button.on{border-color:var(--gold);opacity:1}
+  .fx-pick img{width:100%;height:100%;object-fit:cover;display:block}
+  .fx-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .fx-tile{padding:0;border:0;background:none;color:#fff;font:inherit;cursor:pointer;text-align:center}
+  .fx-tile .ph{position:relative;aspect-ratio:4/5;border-radius:14px;overflow:hidden;background:rgba(0,0,0,.25);display:grid;place-items:center;border:1px solid rgba(255,255,255,.14);transition:transform .15s}
+  .fx-tile:active .ph{transform:scale(.97)}
+  .fx-tile img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}
+  .fx-tile span{display:block;margin-top:6px;font-size:13px;font-weight:800}
+  .fx-tile .ph i{width:26px;height:26px;border-radius:50%;border:3px solid rgba(248,210,48,.25);border-top-color:var(--gold);animation:spin .9s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .lb{position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(4,7,20,.9);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+  .lb-inner{position:relative;width:100%;max-width:460px;max-height:100%;display:flex;flex-direction:column;gap:10px;padding-top:44px}
+  .lb .nm-x{top:0;right:0}
+  .lb-img{position:relative;display:grid;place-items:center;min-height:200px}
+  .lb-img img{max-width:100%;max-height:68vh;border-radius:12px;box-shadow:0 14px 40px rgba(0,0,0,.5);display:block;-webkit-touch-callout:default}
+  .lb-wait{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);font-weight:700}
+  .lb .btn{margin:0}
+  .lb .hint{text-align:center;margin:2px 0 0}
   .nm{position:fixed;inset:0;z-index:70;display:flex;align-items:flex-end;justify-content:center;background:rgba(5,9,26,.66);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
   @media (min-width:560px){.nm{align-items:center;padding:24px}}
   .nm-card{position:relative;width:100%;max-width:440px;max-height:92vh;overflow:auto;padding:26px 20px calc(22px + env(safe-area-inset-bottom));border-radius:24px 24px 0 0;background:linear-gradient(180deg,#16215a,#0d1640);border:1px solid rgba(255,255,255,.16);box-shadow:0 -10px 50px rgba(0,0,0,.5);animation:nmUp .28s ease}
@@ -294,6 +317,13 @@
       <input class="hidden-input" type="file" id="photoLib" accept="image/*,video/*" multiple>
 
       <ul class="queue" id="photoQueue" aria-live="polite"></ul>
+
+      <div class="festive" id="festive" hidden>
+        <h3>🎄 Make it festive!</h3>
+        <p class="hint">Tap a style to see it big, then save it to your phone.</p>
+        <div class="fx-pick" id="fxPick" hidden></div>
+        <div class="fx-grid" id="fxGrid"></div>
+      </div>
     </div>
   </section>
   <div class="pov" id="photoOverlay" hidden aria-live="polite">
@@ -420,6 +450,18 @@
       <p class="lead" id="nmDoneMsg">We'll let you know Monday morning when the party pictures are ready.</p>
       <button class="btn ghost" id="nmOk">Done</button>
     </div>
+  </div>
+</div>
+<div class="lb" id="lightbox" hidden role="dialog" aria-modal="true" aria-label="Festive photo">
+  <div class="lb-inner">
+    <button class="nm-x" id="lbClose" aria-label="Close">×</button>
+    <div class="lb-img"><img id="lbImg" alt="Your festive photo"><div class="lb-wait" id="lbWait">Making it merry…</div></div>
+    <button class="btn green" id="lbSave" disabled>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12m0 0-4.5-4.5M12 16l4.5-4.5"/><path d="M4 17v1.5A2.5 2.5 0 0 0 6.5 21h11a2.5 2.5 0 0 0 2.5-2.5V17"/></svg>
+      <span id="lbSaveTxt">Save to My Phone</span>
+    </button>
+    <button class="btn ghost" id="lbShare" hidden>Share</button>
+    <p class="hint" id="lbHint"></p>
   </div>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -655,7 +697,7 @@ function pbRender(){
     pb.hideT = setTimeout(pbClose, 1800);
   }
 }
-function pbClose(){ clearTimeout(pb.hideT); $('#photoOverlay').hidden = true; pb.items = []; }
+function pbClose(){ clearTimeout(pb.hideT); $('#photoOverlay').hidden = true; pb.items = []; fxReveal(); }
 $('#povRetry').addEventListener('click', () => { pb.items.filter(i => i.state === 'fail' && i.retry).forEach(i => { const r = i.retry; i.state = 'wait'; i.p = 0; i.retry = null; r(); }); pbRender(); });
 $('#povClose').addEventListener('click', pbClose);
 $('#photoOverlay').addEventListener('click', e => { if (e.target.id === 'photoOverlay' && !pb.items.some(pbBusy)) pbClose(); });
@@ -671,7 +713,7 @@ function handlePhotos(files){
       pbStart(it, file); ui.start();
       try {
         await uploadFile(file, 'photo', { from: name }, p => { ui.progress(p); it.p = Math.max(it.p, p); pbRender(); });
-        ui.done(); it.state = 'done'; celebrate(); pbRender();
+        ui.done(); it.state = 'done'; celebrate(); pbRender(); fxAdd(file);
       } catch(e){
         const retry = e.fatal ? null : () => enqueue(run);
         ui.fail(e.fatal ? e.message : 'Upload failed – check your connection', retry);
@@ -682,6 +724,243 @@ function handlePhotos(files){
   });
 }
 ['#photoCam','#photoLib'].forEach(id => $(id).addEventListener('change', e => { if (e.target.files.length) handlePhotos(e.target.files); e.target.value = ''; }));
+
+/* ---------- festive frames ----------
+   Holiday artwork (made once with Higgsfield, in /fx) is drawn around the guest's photo right
+   on their phone: instant, free, and the photo never leaves the device for this. */
+const FX_STYLES = [
+  { id: 'holly', name: 'Holly Jolly' },
+  { id: 'snow',  name: 'Winter Wonderland' },
+  { id: 'halls', name: 'Deck the Halls' },
+  { id: 'gold',  name: 'Stellar Gold' },
+];
+const fx = { photos: [], cur: -1, assets: null, reveal: false, token: 0 };
+function fxLoadImg(src){ return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; }); }
+function fxAssets(){
+  if (!fx.assets) {
+    const names = { garland: 'fx/garland.webp', holly: 'fx/holly.webp', ornaments: 'fx/ornaments.webp', gifts: 'fx/gifts.webp', logo: 'logo.png' };
+    fx.assets = Promise.all([
+      ...Object.entries(names).map(([k, src]) => fxLoadImg(src).then(img => [k, img])),
+      document.fonts ? Promise.all(['900 40px Montserrat', '800 40px Montserrat', 'italic 900 40px Montserrat'].map(f => document.fonts.load(f).catch(() => {}))) : null,
+    ].filter(Boolean)).then(list => Object.fromEntries(list.filter(Array.isArray)));
+    fx.assets.catch(() => { fx.assets = null; });
+  }
+  return fx.assets;
+}
+/* Decode once, shrink to max 1600px (keeps memory low on phones), respecting photo orientation. */
+async function fxDecode(file){
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await fxLoadImg(url);
+    const k = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement('canvas');
+    c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    return c;
+  } finally { URL.revokeObjectURL(url); }
+}
+async function fxAdd(file){
+  if (!/^image\//.test(file.type) && !/\.(jpe?g|png|heic|heif|webp)$/i.test(file.name)) return;   // photos only
+  let src; try { src = await fxDecode(file); } catch(e) { return; }                                // e.g. a format this phone can't preview
+  const t = document.createElement('canvas'); const tk = 104 / Math.min(src.width, src.height);
+  t.width = Math.round(src.width * tk); t.height = Math.round(src.height * tk); t.getContext('2d').drawImage(src, 0, 0, t.width, t.height);
+  fx.photos.push({ src, thumb: t.toDataURL('image/jpeg', .7) });
+  if (fx.photos.length > 12) fx.photos.shift();
+  fx.cur = fx.photos.length - 1; fx.reveal = true;
+  fxShow();
+  if ($('#photoOverlay').hidden) fxReveal();
+}
+function fxReveal(){
+  if (!fx.reveal || $('#festive').hidden) return;
+  fx.reveal = false;
+  setTimeout(() => $('#festive').scrollIntoView({ behavior: 'smooth', block: 'start' }), 250);
+}
+function fxShow(){
+  $('#festive').hidden = false;
+  const pick = $('#fxPick');
+  pick.hidden = fx.photos.length < 2;
+  pick.replaceChildren(...fx.photos.map((p, i) => {
+    const b = document.createElement('button'); b.className = i === fx.cur ? 'on' : ''; b.setAttribute('aria-label', 'Use photo ' + (i + 1));
+    const im = new Image(); im.src = p.thumb; im.alt = ''; b.appendChild(im);
+    b.onclick = () => { fx.cur = i; fxShow(); };
+    return b;
+  }));
+  const grid = $('#fxGrid'), token = ++fx.token, photo = fx.photos[fx.cur];
+  grid.replaceChildren(...FX_STYLES.map(st => {
+    const b = document.createElement('button'); b.className = 'fx-tile'; b.dataset.style = st.id;
+    b.innerHTML = '<div class="ph"><i></i></div><span></span>'; b.querySelector('span').textContent = st.name;
+    b.onclick = () => fxOpen(photo, st);
+    return b;
+  }));
+  fxAssets().then(async A => {
+    for (const st of FX_STYLES) {
+      if (token !== fx.token) return;
+      const c = fxRender(photo.src, st.id, A, 520);
+      const tile = grid.querySelector(`[data-style="${st.id}"] .ph`);
+      const im = new Image(); im.alt = st.name; im.src = c.toDataURL('image/jpeg', .85);
+      tile.replaceChildren(im);
+      await new Promise(r => setTimeout(r, 0));   // keep the page responsive between tiles
+    }
+  }).catch(() => { $('#festive').hidden = true; });
+}
+
+/* ----- lightbox + save ----- */
+const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1);
+let lbFile = null, lbUrl = null;
+async function fxOpen(photo, st){
+  const lb = $('#lightbox'); lb.hidden = false; document.body.style.overflow = 'hidden';
+  $('#lbImg').removeAttribute('src'); $('#lbWait').hidden = false; $('#lbSave').disabled = true; $('#lbShare').hidden = true;
+  $('#lbHint').textContent = '';
+  if (lbUrl) { URL.revokeObjectURL(lbUrl); lbUrl = null; }
+  lbFile = null;
+  const A = await fxAssets();
+  const c = fxRender(photo.src, st.id, A, 2000);
+  const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', .92));
+  lbFile = new File([blob], `Stellar-Holiday-Party-${st.name.replace(/\s+/g, '-')}.jpg`, { type: 'image/jpeg' });
+  lbUrl = URL.createObjectURL(blob);
+  $('#lbImg').src = lbUrl; $('#lbWait').hidden = true; $('#lbSave').disabled = false;
+  const canShare = !!(navigator.canShare && navigator.canShare({ files: [lbFile] }));
+  $('#lbShare').hidden = IS_IOS || !canShare;
+  $('#lbHint').textContent = IS_IOS ? 'Tap Save, then choose “Save Image” to add it to your Photos. You can also press and hold the picture.'
+                                    : 'Saves to your phone’s Downloads and Gallery.';
+}
+function fxClose(){ $('#lightbox').hidden = true; document.body.style.overflow = ''; }
+$('#lbClose').addEventListener('click', fxClose);
+$('#lightbox').addEventListener('click', e => { if (e.target.id === 'lightbox' || e.target.classList.contains('lb-inner')) fxClose(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#lightbox').hidden) fxClose(); });
+function fxDownload(){
+  const a = document.createElement('a'); a.href = lbUrl; a.download = lbFile.name; document.body.appendChild(a); a.click(); a.remove();
+  toast('Saved! Look in your Downloads or Gallery 🎄', 3600);
+}
+$('#lbSave').addEventListener('click', () => {
+  if (!lbFile) return;
+  if (IS_IOS && navigator.canShare && navigator.canShare({ files: [lbFile] })) {
+    navigator.share({ files: [lbFile] }).catch(() => {});      // iPhone share sheet → "Save Image" puts it in Photos
+  } else fxDownload();
+});
+$('#lbShare').addEventListener('click', () => { if (lbFile) navigator.share({ files: [lbFile] }).catch(() => {}); });
+
+/* ----- drawing ----- */
+function fxRand(seed){ return () => (seed = (seed * 16807) % 2147483647) / 2147483647; }
+function fxSpaced(ctx, text, x, y, spacing){
+  const chars = [...text], widths = chars.map(c => ctx.measureText(c).width);
+  let cx = x - (widths.reduce((a, b) => a + b, 0) + spacing * (chars.length - 1)) / 2;
+  const align = ctx.textAlign; ctx.textAlign = 'left';
+  chars.forEach((c, i) => { ctx.fillText(c, cx, y); cx += widths[i] + spacing; });
+  ctx.textAlign = align;
+}
+function fxFit(img, w, maxH){ let h = w * img.naturalHeight / img.naturalWidth; if (h > maxH) { w *= maxH / h; h = maxH; } return [w, h]; }
+function fxCorner(ctx, img, x, y, size, flipX, flipY){
+  ctx.save(); ctx.translate(x, y); ctx.scale(flipX ? -1 : 1, flipY ? -1 : 1);
+  ctx.drawImage(img, 0, 0, size, size * img.naturalHeight / img.naturalWidth); ctx.restore();
+}
+function fxSnowflake(ctx, x, y, r, a){
+  ctx.save(); ctx.translate(x, y); ctx.rotate(a); ctx.lineWidth = Math.max(1, r * .14); ctx.lineCap = 'round';
+  for (let i = 0; i < 6; i++) {
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -r);
+    ctx.moveTo(0, -r * .55); ctx.lineTo(-r * .25, -r * .78); ctx.moveTo(0, -r * .55); ctx.lineTo(r * .25, -r * .78);
+    ctx.stroke(); ctx.rotate(Math.PI / 3);
+  }
+  ctx.restore();
+}
+function fxStar(ctx, x, y, r){
+  ctx.beginPath();
+  for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, rr = i % 2 ? r * .28 : r; ctx.lineTo(x + Math.sin(a) * rr, y - Math.cos(a) * rr); }
+  ctx.closePath(); ctx.fill();
+}
+function fxRender(src, style, A, maxSide){
+  // Work in units where the photo's long side is 1000, then scale the whole frame to maxSide.
+  const ar = src.width / src.height;
+  const iw = ar >= 1 ? 1000 : 1000 * ar, ih = ar >= 1 ? 1000 / ar : 1000;
+  const u = Math.sqrt(iw * ih) / 10;
+  const L = { holly: [.5, 1.75, 1.45], snow: [.55, .55, 1.6], halls: [.5, 1.0, .9], gold: [.6, .6, 1.75] }[style];
+  const pad = L[0] * u, top = L[1] * u, bottom = L[2] * u;
+  const W = iw + 2 * pad, H = ih + top + bottom, px = pad, py = top;
+  const k = maxSide / Math.max(W, H);
+  const c = document.createElement('canvas'); c.width = Math.round(W * k); c.height = Math.round(H * k);
+  const ctx = c.getContext('2d'); ctx.scale(k, k); ctx.imageSmoothingQuality = 'high';
+  const R = fxRand(7 + Math.round(ar * 100));
+  const photo = (border, color, shadow) => {
+    ctx.save();
+    if (shadow) { ctx.shadowColor = 'rgba(0,0,0,.35)'; ctx.shadowBlur = .35 * u; ctx.shadowOffsetY = .08 * u; }
+    if (border) { ctx.fillStyle = color; ctx.fillRect(px - border, py - border, iw + 2 * border, ih + 2 * border); ctx.shadowColor = 'transparent'; }
+    ctx.drawImage(src, px, py, iw, ih); ctx.restore();
+  };
+  const logo = (cx, cy, w) => { const h = w * A.logo.naturalHeight / A.logo.naturalWidth; ctx.drawImage(A.logo, cx - w / 2, cy - h / 2, w, h); return h; };
+
+  if (style === 'holly') {
+    const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#fffaf0'); g.addColorStop(1, '#f1e2c6'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = 'rgba(196,22,28,.07)'; for (let i = 0; i < 70; i++) fxStar(ctx, R() * W, R() * H, (.08 + R() * .1) * u);
+    photo(.1 * u, '#fff', true);
+    const hs = Math.min(W, H) * .34;
+    fxCorner(ctx, A.holly, px - .45 * u, py + ih + .5 * u, hs, false, true);
+    fxCorner(ctx, A.holly, px + iw + .45 * u, py + ih + .5 * u, hs, true, true);
+    const [gw, gh] = fxFit(A.garland, W * 1.08, H * .25);
+    ctx.drawImage(A.garland, (W - gw) / 2, -gh * .14, gw, gh);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#c4161c'; ctx.font = `italic 900 ${.68 * u}px Montserrat, system-ui, sans-serif`;
+    ctx.fillText('Happy Holidays!', W / 2, py + ih + bottom * .46);
+    ctx.fillStyle = '#9a7a3a'; ctx.font = `800 ${.24 * u}px Montserrat, system-ui, sans-serif`;
+    fxSpaced(ctx, 'STELLAR HOLIDAY PARTY 2026', W / 2, py + ih + bottom * .8, .06 * u);
+  }
+
+  if (style === 'snow') {
+    const g = ctx.createRadialGradient(W / 2, 0, 0, W / 2, 0, H); g.addColorStop(0, '#26357f'); g.addColorStop(1, '#070c22'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    photo(.07 * u, 'rgba(255,255,255,.92)', true);
+    const v = ctx.createRadialGradient(px + iw / 2, py + ih / 2, Math.min(iw, ih) * .35, px + iw / 2, py + ih / 2, Math.max(iw, ih) * .75);
+    v.addColorStop(0, 'rgba(255,255,255,0)'); v.addColorStop(1, 'rgba(225,238,255,.55)'); ctx.fillStyle = v; ctx.fillRect(px, py, iw, ih);
+    ctx.strokeStyle = 'rgba(255,255,255,.9)';
+    for (let i = 0; i < 46; i++) {
+      const x = R() * W, y = R() * H, inPhoto = x > px + .6 * u && x < px + iw - .6 * u && y > py + .6 * u && y < py + ih - .6 * u;
+      if (inPhoto) continue;
+      ctx.globalAlpha = .45 + R() * .5; fxSnowflake(ctx, x, y, (.12 + R() * .22) * u, R() * Math.PI);
+    }
+    ctx.globalAlpha = 1; ctx.fillStyle = '#fff';
+    for (let i = 0; i < 160; i++) {
+      const x = R() * W, y = R() * H, inner = x > px + 1.2 * u && x < px + iw - 1.2 * u && y > py + 1.2 * u && y < py + ih - 1.6 * u;
+      ctx.globalAlpha = inner ? .25 + R() * .25 : .5 + R() * .5;
+      ctx.beginPath(); ctx.arc(x, y, (inner ? .02 + R() * .04 : .03 + R() * .07) * u, 0, 7); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    // snowdrift along the bottom of the photo
+    const base = py + ih + .1 * u, lip = py + ih + .32 * u; ctx.beginPath(); ctx.moveTo(px - .3 * u, lip);
+    ctx.lineTo(px - .3 * u, base - .1 * u);
+    const seg = (iw + .6 * u) / 8;
+    for (let x = px - .3 * u; x < px + iw + .3 * u - 1; x += seg) ctx.quadraticCurveTo(x + seg / 2, base - (.2 + R() * .35) * u, x + seg, base - (.03 + R() * .08) * u);
+    ctx.lineTo(px + iw + .3 * u, lip); ctx.quadraticCurveTo(px + iw / 2, lip + .12 * u, px - .3 * u, lip); ctx.closePath();
+    const sd = ctx.createLinearGradient(0, base - .6 * u, 0, lip); sd.addColorStop(0, '#ffffff'); sd.addColorStop(1, '#d6e5f7');
+    ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.3)'; ctx.shadowBlur = .15 * u; ctx.fillStyle = sd; ctx.fill(); ctx.restore();
+    const lh = Math.min(.65 * bottom, 3.6 * u * A.logo.naturalHeight / A.logo.naturalWidth);
+    ctx.save(); ctx.shadowColor = 'rgba(10,18,48,.35)'; ctx.shadowBlur = .2 * u;
+    logo(W / 2, py + ih + bottom * .5, lh * A.logo.naturalWidth / A.logo.naturalHeight); ctx.restore();
+  }
+
+  if (style === 'halls') {
+    const g = ctx.createLinearGradient(0, 0, W, H); g.addColorStop(0, '#d9232d'); g.addColorStop(1, '#8b0e15'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = 'rgba(248,210,48,.75)'; ctx.lineWidth = .05 * u; ctx.strokeRect(.18 * u, .18 * u, W - .36 * u, H - .36 * u);
+    photo(.09 * u, '#f8d230', true);
+    const [ow, oh] = fxFit(A.ornaments, W * .96, H * .25);
+    ctx.drawImage(A.ornaments, (W - ow) / 2, 0, ow, oh);
+    const [gw, gh] = fxFit(A.gifts, W * 1.04, H * .21);
+    ctx.drawImage(A.gifts, (W - gw) / 2, H - gh * .98, gw, gh);
+  }
+
+  if (style === 'gold') {
+    const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#0f1a4a'); g.addColorStop(1, '#070c22'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    for (let i = 0; i < 60; i++) { ctx.fillStyle = `rgba(248,210,48,${.25 + R() * .6})`; fxStar(ctx, R() * W, R() * H, (.06 + R() * .14) * u); }
+    const gg = ctx.createLinearGradient(px, py, px + iw, py + ih); gg.addColorStop(0, '#f9e47e'); gg.addColorStop(.5, '#d9a91c'); gg.addColorStop(1, '#f8d230');
+    ctx.strokeStyle = gg; ctx.lineWidth = .045 * u; ctx.strokeRect(px - .3 * u, py - .3 * u, iw + .6 * u, ih + .6 * u);
+    photo(.11 * u, gg, true);
+    const hs = Math.min(W, H) * .3;
+    fxCorner(ctx, A.holly, px - .5 * u, py - .5 * u, hs, false, false);
+    fxCorner(ctx, A.holly, px + iw + .5 * u, py - .5 * u, hs, true, false);
+    const lh = Math.min(.5 * bottom, 3.8 * u * A.logo.naturalHeight / A.logo.naturalWidth);
+    logo(W / 2, py + ih + bottom * .42, lh * A.logo.naturalWidth / A.logo.naturalHeight);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#f9e47e'; ctx.font = `800 ${.26 * u}px Montserrat, system-ui, sans-serif`;
+    fxSpaced(ctx, 'HAPPY HOLIDAYS', W / 2, py + ih + bottom * .8, .12 * u);
+  }
+  return c;
+}
 
 /* ---------- shout-out ---------- */
 const soTo = $('#soTo'), soFrom = $('#soFrom'), soMsg = $('#soMsg'), soVideo = $('#soVideo');

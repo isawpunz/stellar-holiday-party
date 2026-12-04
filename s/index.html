@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>You got a shout-out! · Stellar Holiday Party</title>
+<meta name="theme-color" content="#0a1230">
+<meta property="og:title" content="🌟 You got a shout-out!">
+<meta property="og:description" content="A coworker recorded a video for you at the Stellar Holiday Party. Tap to watch and save it.">
+<meta property="og:image" content="https://stellarroofingevents.com/logo.png">
+<link rel="icon" href="../favicon.png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+  :root{--navy:#0a1230;--gold:#f8d230;--gold-soft:#f9e47e;--red:#ff3132;--red-dark:#da1821;--muted:#b4bcde}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  [hidden]{display:none!important}
+  html,body{margin:0}
+  body{
+    font-family:Montserrat,system-ui,-apple-system,"Segoe UI",sans-serif;color:#fff;background:var(--navy);
+    background-image:
+      radial-gradient(1200px 600px at 50% -10%, #23317a 0%, transparent 60%),
+      radial-gradient(800px 500px at 110% 110%, #3a1430 0%, transparent 60%),
+      linear-gradient(180deg,#0d1640 0%, #0a1230 55%, #080e26 100%);
+    background-attachment:fixed;min-height:100vh;min-height:100dvh;
+    padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+  }
+  .wrap{max-width:520px;margin:0 auto;padding:26px 20px 40px;text-align:center}
+  .logo{width:min(64%,260px);height:auto;display:block;margin:4px auto 0}
+  .tag{display:inline-block;margin:22px 0 8px;font-size:11px;font-weight:800;letter-spacing:.24em;text-transform:uppercase;color:#ff6b6c}
+  h1{margin:0 0 6px;font-size:clamp(26px,7.4vw,32px);line-height:1.1;font-weight:900}
+  h1 span{color:var(--gold)}
+  .from{margin:0;color:var(--muted);font-weight:600;font-size:15px}
+  .from b{color:#fff}
+  blockquote{margin:16px 0 0;padding:14px 16px;border-radius:14px;background:rgba(255,49,50,.1);border:1px solid rgba(255,49,50,.3);font-size:15px;line-height:1.45;font-weight:600;text-align:left}
+  .player{margin:18px auto 0;width:100%;max-width:400px;aspect-ratio:9/16;max-height:70vh;border-radius:18px;overflow:hidden;background:#000;border:1px solid rgba(255,255,255,.14);box-shadow:0 14px 40px rgba(0,0,0,.4)}
+  .player iframe{width:100%;height:100%;border:0;display:block}
+  .note{margin:10px 0 0;font-size:12.5px;color:#8f98c2;font-weight:500}
+  .btn{display:flex;align-items:center;justify-content:center;gap:10px;min-height:56px;margin-top:18px;padding:14px 18px;border-radius:16px;
+    font-weight:800;font-size:16px;text-decoration:none;background:var(--gold);color:var(--navy);box-shadow:0 10px 24px rgba(248,210,48,.25)}
+  .btn svg{width:22px;height:22px}
+  .btn.ghost{background:rgba(255,255,255,.08);color:#fff;border:1px solid rgba(255,255,255,.18);box-shadow:none;margin-top:12px}
+  .tips{margin-top:16px;padding:14px 16px;border-radius:14px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);text-align:left;font-size:13px;line-height:1.5;color:var(--muted);font-weight:500}
+  .tips b{color:#fff}
+  .tips p{margin:0 0 6px} .tips p:last-child{margin:0}
+  .missing{margin-top:40px;color:var(--muted);font-weight:600;line-height:1.5}
+  footer{margin-top:28px;color:#6f78a3;font-size:11.5px;font-weight:600;letter-spacing:.06em}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <img class="logo" src="../logo.png" alt="Stellar">
+
+  <div id="found" hidden>
+    <div class="tag">Holiday Party Shout-Out</div>
+    <h1 id="title">You got a <span>shout-out!</span> 🌟</h1>
+    <p class="from" id="fromLine"></p>
+    <blockquote id="msg" hidden></blockquote>
+
+    <div class="player"><iframe id="frame" allow="autoplay; fullscreen" allowfullscreen title="Shout-out video"></iframe></div>
+    <p class="note">If it says the video is still processing, check back in a minute.</p>
+
+    <a class="btn" id="dl" href="#">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12m0 0-4.5-4.5M12 16l4.5-4.5"/><path d="M4 17v1.5A2.5 2.5 0 0 0 6.5 21h11a2.5 2.5 0 0 0 2.5-2.5V17"/></svg>
+      Download Video
+    </a>
+    <div class="tips">
+      <p><b>iPhone:</b> tap Download, then open the <b>Files</b> app ▸ <b>Downloads</b>, tap the video, tap Share ▸ <b>Save Video</b> to add it to Photos.</p>
+      <p><b>Android:</b> tap Download. The video is saved to your <b>Downloads</b> and shows up in Photos / Gallery.</p>
+    </div>
+    <a class="btn ghost" href="../">Visit the party page</a>
+  </div>
+
+  <div class="missing" id="missing" hidden>
+    <p>We couldn't find that shout-out.<br>Please double-check the link you were sent.</p>
+    <a class="btn ghost" href="../">Visit the party page</a>
+  </div>
+  <p class="missing" id="loading">Loading your shout-out…</p>
+
+  <footer>STELLAR · HOLIDAY PARTY 2026</footer>
+</div>
+<script>
+const ENDPOINT = 'https://script.google.com/macros/s/AKfycbymn9hbBEPinXpKHtKHrBHSJc45wJzWuXoRCtIMVNblLHabptsFkkhPd5AZuRDCH8oT/exec';
+const $ = s => document.querySelector(s);
+const id = new URLSearchParams(location.search).get('v') || '';
+
+function show(info){
+  $('#loading').hidden = true;
+  if (!info || !info.ok){ $('#missing').hidden = false; return; }
+  const first = (info.to || '').split(' ')[0];
+  if (first) $('#title').firstChild.textContent = first + ', you got a ';   // text node → no HTML injection
+  if (info.from) { $('#fromLine').innerHTML = 'Recorded for you by <b></b>'; $('#fromLine b').textContent = info.from; }
+  if (info.message) { $('#msg').textContent = '“' + info.message + '”'; $('#msg').hidden = false; }
+  $('#frame').src = 'https://drive.google.com/file/d/' + encodeURIComponent(id) + '/preview';
+  $('#dl').href = 'https://drive.google.com/uc?export=download&id=' + encodeURIComponent(id);
+  $('#found').hidden = false;
+  if (first) document.title = `${first}, you got a shout-out! · Stellar Holiday Party`;
+}
+
+if (!/^[\w-]{20,}$/.test(id)) show(null);
+else fetch(ENDPOINT + '?action=shoutout&id=' + encodeURIComponent(id))
+  .then(r => r.json()).then(show).catch(() => show(null));
+</script>
+</body>
+</html>

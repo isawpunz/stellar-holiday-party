@@ -23,6 +23,7 @@
     --radius:22px;
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  [hidden]{display:none!important}
   html,body{margin:0;min-height:100%}
   body{
     font-family:Montserrat,system-ui,-apple-system,"Segoe UI",sans-serif;
@@ -137,7 +138,7 @@
   .meta .name{font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .meta .status{font-size:12px;color:var(--muted);margin-top:3px;font-weight:600}
   .bar{height:6px;margin-top:7px;border-radius:9px;background:rgba(255,255,255,.1);overflow:hidden}
-  .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--gold),var(--gold-soft));border-radius:9px;transition:width .3s ease}
+  .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--gold),var(--gold-soft));border-radius:9px;transition:width .25s linear}
   .item.busy .bar i{background-size:200% 100%;background-image:linear-gradient(90deg,var(--gold) 0%,var(--gold-soft) 50%,var(--gold) 100%);animation:shimmer 1.2s linear infinite}
   @keyframes shimmer{to{background-position:-200% 0}}
   .item.done .bar i{background:#82d6a0}
@@ -299,11 +300,26 @@
       <!-- Step 3: done -->
       <div id="so-step3" hidden class="success">
         <div class="big"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></div>
-        <h3>Shout-out sent! 🎉</h3>
-        <p>Thanks for spreading the cheer. <span id="soDoneName"></span> is going to love it.</p>
-        <div class="btns">
-          <button class="btn red" id="soAnother">Send Another Shout-Out</button>
-          <button class="btn ghost" data-go="home">Back to Home</button>
+        <h3>Shout-out saved! 🎉</h3>
+        <p id="soShareIntro">Now let <b class="soName"></b> know! Send them a link where they can watch &amp; download it.</p>
+        <div class="btns" id="soShareBtns">
+          <a class="btn red" id="soSms" href="#">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8.5 8.5 0 0 1-12.3 7.6L3 21l1.5-5.2A8.5 8.5 0 1 1 21 12z"/></svg>
+            Text it to <span class="soName"></span>
+          </a>
+          <a class="btn ghost" id="soEmail" href="#">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m3.5 6.5 8.5 6.5 8.5-6.5"/></svg>
+            Email it
+          </a>
+          <button class="btn ghost" id="soMore" hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3m0 0L7.5 7.5M12 3l4.5 4.5"/><path d="M5 12v6.5A2.5 2.5 0 0 0 7.5 21h9a2.5 2.5 0 0 0 2.5-2.5V12"/></svg>
+            More ways to share
+          </button>
+        </div>
+        <p class="hint" id="soShareHint">You'll pick them from your own contacts, and the message is already written for you.</p>
+        <div class="btns" style="margin-top:18px">
+          <button class="btn ghost" id="soAnother">Send Another Shout-Out</button>
+          <button class="back" data-go="home" style="justify-content:center">‹ Back to Home</button>
         </div>
       </div>
     </div>
@@ -366,23 +382,52 @@ async function retry(fn, tries = 5){
 function toB64(blob){
   return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] || ''); r.onerror = () => rej(r.error); r.readAsDataURL(blob); });
 }
+/* Browsers can't report upload progress for these requests (doing so forces a CORS
+   preflight that Apps Script rejects), so we animate an estimate based on file size and
+   this device's measured speed, then snap to the real value when each request finishes. */
+let RATE = 900 * 1024;           // bytes/sec – starting guess, refined after every request
+const OVERHEAD = 1.6;            // seconds Google needs per request on top of transfer time
+function ease(onProgress, from, to, bytes){
+  const expected = bytes / RATE + OVERHEAD;
+  const t0 = performance.now();
+  const timer = setInterval(() => {
+    const secs = (performance.now() - t0) / 1000;
+    const frac = 1 - Math.exp(-secs / (expected * 0.55));   // ~84% of the way at the expected time, then creeps
+    onProgress(from + (to - from) * 0.96 * frac);
+  }, 100);
+  return () => {
+    clearInterval(timer);
+    const secs = (performance.now() - t0) / 1000;
+    if (bytes > 150 * 1024 && secs > OVERHEAD + 0.2) RATE = 0.5 * RATE + 0.5 * (bytes / (secs - OVERHEAD));
+  };
+}
+async function send(onProgress, from, to, bytes, call){
+  const stop = ease(onProgress, from, to, bytes);
+  try { return await call(); } finally { stop(); onProgress(to); }
+}
 async function uploadFile(file, kind, meta, onProgress){
   if (file.size > CONFIG.MAX_BYTES) { const e = new Error('File is over '+fmtSize(CONFIG.MAX_BYTES)); e.fatal = true; throw e; }
   const mimeType = file.type || '';
-  if (!LIVE){ for (let p = 0; p <= 1; p += .1){ onProgress(p); await sleep(140); } return; }
+  if (!LIVE){ for (let p = 0; p <= 1; p += .05){ onProgress(p); await sleep(90); } return { id: null }; }
 
   if (file.size <= CONFIG.CHUNK_BYTES){
     const data = await toB64(file);
-    await retry(() => api({ action:'single', kind, meta, name:file.name, mimeType, data }));
-    onProgress(1); return;
+    onProgress(0.04);
+    const res = await send(onProgress, 0.04, 1, data.length,
+      () => retry(() => api({ action:'single', kind, meta, name:file.name, mimeType, data })));
+    return { id: res.id };
   }
-  const { uploadId } = await retry(() => api({ action:'init', kind, meta, name:file.name, mimeType, size:file.size }));
+  const { uploadId } = await send(onProgress, 0, 0.02, 0,
+    () => retry(() => api({ action:'init', kind, meta, name:file.name, mimeType, size:file.size })));
+  let last = {};
   for (let start = 0; start < file.size; start += CONFIG.CHUNK_BYTES){
     const end = Math.min(start + CONFIG.CHUNK_BYTES, file.size);
     const data = await toB64(file.slice(start, end));
-    await retry(i => api({ action:'chunk', uploadId, start, data, retry: i > 0 }));
-    onProgress(end / file.size);
+    const from = 0.02 + 0.98 * start / file.size, to = 0.02 + 0.98 * end / file.size;
+    last = await send(onProgress, from, to, data.length,
+      () => retry(i => api({ action:'chunk', uploadId, start, data, retry: i > 0 })));
   }
+  return { id: last.id };
 }
 
 /* ---------- queue UI ---------- */
@@ -397,9 +442,14 @@ function makeItem(list, file){
   li.querySelector('.name').textContent = file.name || (/^video/.test(file.type) ? 'Video' : 'Photo');
   list.prepend(li);
   const st = li.querySelector('.status'), bar = li.querySelector('.bar i'), side = li.querySelector('.side');
+  let shown = 0;
   return {
-    progress(p){ bar.style.width = Math.max(6, Math.round(p*100)) + '%'; st.textContent = p >= 1 ? 'Finishing…' : `Uploading… ${Math.round(p*100)}% · ${fmtSize(file.size)}`; },
-    start(){ li.className = 'item busy'; side.innerHTML=''; this.progress(0.02); },
+    progress(p){
+      p = Math.max(shown, Math.min(1, p)); shown = p;   // never moves backwards
+      bar.style.width = Math.max(3, p*100).toFixed(1) + '%';
+      st.textContent = p >= 1 ? 'Finishing…' : `Uploading… ${Math.round(p*100)}% · ${fmtSize(file.size)}`;
+    },
+    start(){ li.className = 'item busy'; side.innerHTML=''; shown = 0; this.progress(0.01); },
     done(){ li.className = 'item done'; bar.style.width='100%'; st.textContent = 'Shared ✓'; side.innerHTML = ICON_OK; },
     fail(msg, onRetry){ li.className = 'item error'; st.textContent = msg || 'Upload failed'; side.innerHTML = ''; if (onRetry){ const b = document.createElement('button'); b.className='act'; b.textContent='Retry'; b.onclick = onRetry; side.appendChild(b); } },
   };
@@ -473,9 +523,9 @@ $('#soSend').addEventListener('click', async () => {
   const run = async () => {
     ui.start();
     try {
-      await uploadFile(soFile, 'shoutout', meta, p => ui.progress(p));
+      const { id } = await uploadFile(soFile, 'shoutout', meta, p => ui.progress(p));
       ui.done(); celebrate(true);
-      $('#soDoneName').textContent = meta.to;
+      setupShare(meta, id);
       setTimeout(() => soStep(3), 600);
     } catch(e){
       ui.fail(e.fatal ? e.message : 'Upload failed – check your connection', e.fatal ? null : () => enqueue(run));
@@ -484,6 +534,26 @@ $('#soSend').addEventListener('click', async () => {
   };
   enqueue(run);
 });
+/* After upload: hand the recipient's link to the sender's own Messages / Mail / share sheet */
+function setupShare(meta, id){
+  document.querySelectorAll('.soName').forEach(el => el.textContent = meta.to);
+  const hasLink = !!id;
+  ['#soShareBtns', '#soShareHint'].forEach(s => $(s).hidden = !hasLink);
+  $('#soShareIntro').innerHTML = hasLink
+    ? 'Now let <b class="soName"></b> know! Send them a link where they can watch &amp; download it.'
+    : 'Thanks for spreading the cheer. <b class="soName"></b> is going to love it.';
+  $('#soShareIntro .soName').textContent = meta.to;
+  if (!hasLink) return;
+  const url = new URL('s/?v=' + encodeURIComponent(id), document.baseURI).href;
+  const first = meta.to.split(' ')[0];
+  const msg = `Hi ${first}! ${meta.from} recorded a shout-out for you at the Stellar Holiday Party 🌟 Watch & save your video here:`;
+  const text = msg + ' ' + url;
+  $('#soSms').href = 'sms:?&body=' + encodeURIComponent(text);
+  $('#soEmail').href = 'mailto:?subject=' + encodeURIComponent(`🌟 ${meta.from} sent you a shout-out!`) + '&body=' + encodeURIComponent(text + '\n\nHappy Holidays from Stellar!');
+  const more = $('#soMore');
+  more.hidden = !navigator.share;
+  more.onclick = () => navigator.share({ title: 'You got a shout-out! 🌟', text: msg, url }).catch(() => {});
+}
 $('#soAnother').addEventListener('click', () => { soTo.value = ''; soMsg.value = ''; soFile = null; soVideo.removeAttribute('src'); soStep(1); soTo.focus(); });
 
 /* ---------- gallery (locked until Monday) ---------- */

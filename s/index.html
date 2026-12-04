@@ -70,7 +70,7 @@
       <div class="wait" id="wait">
         <div class="gift" aria-hidden="true">🎁</div>
         <b>Your video is almost ready…</b>
-        <span>It's being wrapped up for you and will appear here automatically, usually within a minute.</span>
+        <span>It's being wrapped up for you and will appear here automatically. This can take up to 15 minutes, so feel free to keep this page open or check back shortly.</span>
         <div class="spin" aria-hidden="true"></div>
       </div>
     </div>
@@ -127,7 +127,7 @@ function waitForVideo(){
       const r = await fetch(ENDPOINT + '?action=shoutout&id=' + encodeURIComponent(id)).then(r => r.json());
       if (r.ok && r.ready) return showPlayer();
     } catch (e) { /* keep trying */ }
-    if (Date.now() - t0 > 10 * 60000) return showPlayer();   // give up waiting after 10 min
+    if (Date.now() - t0 > 20 * 60000) return showPlayer();   // stop waiting after 20 min
     setTimeout(check, 6000);
   };
   setTimeout(check, 6000);

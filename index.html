@@ -311,7 +311,7 @@
         <p id="soShareIntro">Now let <b class="soName"></b> know! Send them a link where they can watch &amp; download it.</p>
         <div class="prep" id="soPrep" hidden>
           <div class="spin" aria-hidden="true"></div>
-          <div><b>Getting your video ready…</b><span>Google is preparing it for playback, usually under a minute. Keep this screen open and the send buttons will appear here.</span>
+          <div><b>Getting your video ready…</b><span>Google is preparing it for playback. This is often quick but can take up to 15 minutes. Keep this screen open and the send buttons will appear here.</span>
             <button class="linkbtn" id="soSendAnyway" hidden>Send the link now anyway</button></div>
         </div>
         <div class="ready-pill" id="soReady" hidden>✓ Video ready to send</div>
@@ -329,7 +329,7 @@
             More ways to share
           </button>
         </div>
-        <p class="hint" id="soShareHint">You'll pick them from your own contacts, and the message is already written for you.</p>
+        <p class="hint" id="soShareHint">You'll pick them from your own contacts, and the message is already written for you. Heads up: it may take up to 15 minutes for the video to be ready on their end while the server finishes processing it.</p>
         <div class="btns" style="margin-top:18px">
           <button class="btn ghost" id="soAnother">Send Another Shout-Out</button>
           <button class="back" data-go="home" style="justify-content:center">‹ Back to Home</button>
@@ -561,12 +561,13 @@ function setupShare(meta, id){
   const url = new URL('s/?v=' + encodeURIComponent(id), document.baseURI).href;
   const first = meta.to.split(' ')[0];
   const msg = `Hi ${first}! ${meta.from} recorded a shout-out for you at the Stellar Holiday Party 🌟 Watch & save your video here:`;
-  const text = msg + ' ' + url;
+  const note = `(Videos can take up to 15 minutes to process, so if it isn't ready yet, check back shortly.)`;
+  const text = msg + ' ' + url + '\n\n' + note;
   $('#soSms').href = 'sms:?&body=' + encodeURIComponent(text);
   $('#soEmail').href = 'mailto:?subject=' + encodeURIComponent(`🌟 ${meta.from} sent you a shout-out!`) + '&body=' + encodeURIComponent(text + '\n\nHappy Holidays from Stellar!');
   const more = $('#soMore');
   more.hidden = !navigator.share;
-  more.onclick = () => navigator.share({ title: 'You got a shout-out! 🌟', text: msg, url }).catch(() => {});
+  more.onclick = () => navigator.share({ title: 'You got a shout-out! 🌟', text: msg + ' ' + note, url }).catch(() => {});
   waitUntilReady(id);
 }
 

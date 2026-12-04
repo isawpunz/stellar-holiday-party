@@ -43,7 +43,7 @@
   .logo{width:min(82%,360px);height:auto;display:block;margin:6px auto 0;filter:drop-shadow(0 6px 24px rgba(248,210,48,.18))}
   .eyebrow{display:inline-flex;gap:10px;align-items:center;margin:18px 0 8px;font-weight:800;font-size:12px;letter-spacing:.28em;text-transform:uppercase;color:var(--gold)}
   .eyebrow::before,.eyebrow::after{content:"";width:22px;height:1px;background:var(--line)}
-  h1{font-size:clamp(26px,7.4vw,34px);line-height:1.1;margin:0 0 8px;font-weight:900;letter-spacing:-.01em}
+  h1{font-size:clamp(26px,7.4vw,34px);line-height:1.1;margin:22px 0 4px;font-weight:900;letter-spacing:-.01em}
   h1 span{color:var(--gold)}
   .lede{margin:0 auto;max-width:34ch;color:var(--muted);font-weight:500;font-size:15px;line-height:1.5}
 
@@ -179,9 +179,7 @@
 <div class="wrap">
   <header class="hero">
     <img class="logo" src="logo.png" alt="Stellar" width="1236" height="310">
-    <div class="eyebrow">Holiday Party 2026</div>
     <h1>Snap it. Share it. <span>Celebrate&nbsp;it.</span></h1>
-    <p class="lede">Help us capture tonight. Everything you share goes straight into the party album.</p>
   </header>
 
   <div class="banner" id="previewBanner">Preview mode: uploads are simulated until the upload link is connected.</div>
@@ -229,7 +227,6 @@
     <div class="panel">
       <div class="tag gold">Party Album</div>
       <h2>Share Photos &amp; Videos</h2>
-      <p class="sub">Snap a new one or pick several from your camera roll. They upload as soon as you choose them.</p>
 
       <label class="field"><span>Your name <i>(optional, so we can credit you)</i></span>
         <input type="text" id="photoName" autocomplete="name" maxlength="60" placeholder="e.g. Jordan Smith">

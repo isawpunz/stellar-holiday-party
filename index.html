@@ -299,6 +299,7 @@
           <button class="btn red" id="soSend">Send Shout-Out</button>
           <button class="btn ghost" id="soRetake">Retake</button>
         </div>
+        <p class="hint">Keep this screen open while it uploads. If your phone locks, unlock it and the upload picks up where it left off.</p>
         <ul class="queue" id="soQueue" aria-live="polite"></ul>
       </div>
 
@@ -375,18 +376,59 @@ document.addEventListener('click', e => { const t = e.target.closest('[data-go]'
 window.addEventListener('popstate', () => { const v = (location.hash||'').slice(1); document.querySelectorAll('.view').forEach(x => x.classList.toggle('active', x.id === 'view-'+(v||'home'))); });
 if (['photos','shoutout'].includes(location.hash.slice(1))) document.querySelectorAll('.view').forEach(x => x.classList.toggle('active', x.id === 'view-'+location.hash.slice(1)));
 
+/* ---------- keep uploading through a screen lock ----------
+   Phones pause web pages when the screen locks. While an upload runs we ask the phone to
+   keep the screen on, and if it locks anyway we pick up where we left off once it's unlocked. */
+let activeUploads = 0, wakeLock = null, hiddenAt = 0;
+const inflight = new Set();
+async function keepScreenOn(){
+  if (!activeUploads || wakeLock || document.hidden || !('wakeLock' in navigator)) return;
+  try { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => { wakeLock = null; }); } catch(e) { /* not supported / low battery */ }
+}
+function letScreenSleep(){ if (!activeUploads && wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; } }
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { hiddenAt = Date.now(); return; }
+  if (hiddenAt && Date.now() - hiddenAt > 8000 && inflight.size) {
+    inflight.forEach(c => c.abort());   // requests caught by the lock are dead; resend them
+    toast('Welcome back! Resuming your upload…');
+  }
+  hiddenAt = 0;
+  keepScreenOn();
+});
+function whenActive(){
+  return new Promise(res => {
+    const check = () => {
+      if (document.hidden || !navigator.onLine) return;
+      document.removeEventListener('visibilitychange', check); window.removeEventListener('online', check);
+      setTimeout(res, 700);
+    };
+    document.addEventListener('visibilitychange', check); window.addEventListener('online', check); check();
+  });
+}
+
 /* ---------- backend ---------- */
 async function api(payload){
-  const res = await fetch(CONFIG.ENDPOINT, { method:'POST', body: JSON.stringify(payload) }); // text/plain → no CORS preflight
-  if (!res.ok) throw new Error('Network error ('+res.status+')');
-  const data = await res.json();
-  if (!data.ok) { const err = new Error(data.error || 'Upload failed'); err.fatal = /too large|Only photos|must be a video/.test(data.error||''); throw err; }
-  return data;
+  const ctrl = new AbortController(); inflight.add(ctrl);
+  const timer = setTimeout(() => ctrl.abort(), 180000);   // never hang forever on a dead connection
+  try {
+    const res = await fetch(CONFIG.ENDPOINT, { method:'POST', body: JSON.stringify(payload), signal: ctrl.signal }); // text/plain → no CORS preflight
+    if (!res.ok) throw new Error('Network error ('+res.status+')');
+    const data = await res.json();
+    if (!data.ok) { const err = new Error(data.error || 'Upload failed'); err.fatal = /too large|Only photos|must be a video/.test(data.error||''); throw err; }
+    return data;
+  } finally { clearTimeout(timer); inflight.delete(ctrl); }
 }
 async function retry(fn, tries = 5){
-  for (let i = 0; ; i++){
-    try { return await fn(i); }
-    catch(e){ if (e.fatal || i >= tries-1) throw e; await sleep(800 * 2**i + Math.random()*600); }
+  let fails = 0, pauses = 0;
+  for (let n = 0; ; n++){
+    try { return await fn(n); }
+    catch(e){
+      if (e.fatal) throw e;
+      // Screen locked, app switched or signal lost: wait it out instead of giving up.
+      if ((document.hidden || !navigator.onLine || e.name === 'AbortError') && pauses++ < 40) { await whenActive(); continue; }
+      if (++fails >= tries) throw e;
+      await sleep(800 * 2**(fails-1) + Math.random()*600);
+    }
   }
 }
 function toB64(blob){
@@ -416,15 +458,21 @@ async function send(onProgress, from, to, bytes, call){
   try { return await call(); } finally { stop(); onProgress(to); }
 }
 async function uploadFile(file, kind, meta, onProgress){
+  activeUploads++; keepScreenOn();
+  try { return await uploadFileInner(file, kind, meta, onProgress); }
+  finally { activeUploads--; letScreenSleep(); }
+}
+async function uploadFileInner(file, kind, meta, onProgress){
   if (file.size > CONFIG.MAX_BYTES) { const e = new Error('File is over '+fmtSize(CONFIG.MAX_BYTES)); e.fatal = true; throw e; }
   const mimeType = file.type || '';
   if (!LIVE){ for (let p = 0; p <= 1; p += .05){ onProgress(p); await sleep(90); } return { id: null }; }
 
   if (file.size <= CONFIG.CHUNK_BYTES){
     const data = await toB64(file);
+    const key = Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
     onProgress(0.04);
     const res = await send(onProgress, 0.04, 1, data.length,
-      () => retry(() => api({ action:'single', kind, meta, name:file.name, mimeType, data })));
+      () => retry(() => api({ action:'single', kind, meta, name:file.name, mimeType, data, key })));
     return { id: res.id };
   }
   const { uploadId } = await send(onProgress, 0, 0.02, 0,

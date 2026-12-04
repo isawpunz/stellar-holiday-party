@@ -156,6 +156,16 @@
   /* Shout-out preview */
   .preview{margin:4px 0 14px;border-radius:16px;overflow:hidden;background:#000;border:1px solid rgba(255,255,255,.12)}
   .preview video{display:block;width:100%;max-height:52vh;background:#000}
+  .preview{position:relative}
+  .upov{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:20px;text-align:center;background:rgba(8,14,38,.78);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+  .upov .pct{font-size:44px;font-weight:900;line-height:1;color:#fff}
+  .upov .msg{font-size:15px;font-weight:800}
+  .upov .sub{font-size:12.5px;color:var(--muted);font-weight:500;max-width:30ch;line-height:1.4}
+  .upov .bar{width:min(80%,280px);height:10px;margin:4px 0 2px}
+  .upov .bar i{background-size:200% 100%;background-image:linear-gradient(90deg,var(--gold) 0%,var(--gold-soft) 50%,var(--gold) 100%);animation:shimmer 1.2s linear infinite}
+  .upov.done .pct{color:#82d6a0} .upov.done .bar i{background:#82d6a0;animation:none}
+  .upov.error .pct{font-size:34px}
+  .upov .act{margin-top:6px;padding:10px 22px;border-radius:12px;border:0;background:var(--gold);color:var(--navy);font:inherit;font-weight:800;font-size:15px;cursor:pointer}
   .card-to{display:flex;align-items:center;gap:10px;margin:0 0 14px;padding:12px 14px;border-radius:14px;background:rgba(255,49,50,.1);border:1px solid rgba(255,49,50,.3);font-size:14px;font-weight:600;line-height:1.35}
   .card-to b{color:#fff}
   .card-to svg{width:22px;height:22px;color:#ff6b6c;flex:none}
@@ -295,7 +305,15 @@
         <div class="card-to"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21s-7.5-4.6-9.3-9.2C1.5 8.6 3.6 5 7.1 5c2 0 3.4 1 4.9 2.6C13.5 6 14.9 5 16.9 5c3.5 0 5.6 3.6 4.4 6.8C19.5 16.4 12 21 12 21z"/></svg>
           <span>Shout-out to <b id="soToLabel"></b><br><span style="color:var(--muted)">from <span id="soFromLabel"></span></span></span>
         </div>
-        <div class="preview"><video id="soVideo" controls playsinline preload="metadata"></video></div>
+        <div class="preview" id="soPreview"><video id="soVideo" controls playsinline preload="metadata"></video>
+          <div class="upov" id="soOverlay" hidden aria-live="polite">
+            <div class="pct" id="soPct">0%</div>
+            <div class="msg" id="soOvMsg">Uploading your shout-out…</div>
+            <div class="bar"><i id="soOvBar"></i></div>
+            <div class="sub" id="soOvSub">Keep this screen open until it finishes.</div>
+            <button class="act" id="soOvRetry" hidden>Try Again</button>
+          </div>
+        </div>
         <div class="btns">
           <button class="btn green" id="soSend">Send Shout-Out</button>
           <button class="btn ghost" id="soRetake">Retake</button>
@@ -570,6 +588,7 @@ $('#soPick').addEventListener('click', () => { if (soValid()) $('#soLib').click(
   soUrl = URL.createObjectURL(f); soVideo.src = soUrl;
   $('#soToLabel').textContent = soTo.value.trim(); $('#soFromLabel').textContent = soFrom.value.trim();
   $('#soQueue').innerHTML = ''; $('#soSend').disabled = false; $('#soRetake').disabled = false;
+  $('#soOverlay').hidden = true; soVideo.controls = true;
   soStep(2);
 }));
 $('#soRetake').addEventListener('click', () => { soVideo.pause(); soStep(1); $('#soCam').click(); });
@@ -579,20 +598,52 @@ $('#soSend').addEventListener('click', async () => {
   $('#soSend').disabled = true; $('#soRetake').disabled = true;
   const meta = { to: soTo.value.trim(), from: soFrom.value.trim(), message: soMsg.value.trim() };
   const ui = makeItem($('#soQueue'), soFile);
+  const ov = soOverlay(); 
   const run = async () => {
-    ui.start();
+    ui.start(); ov.start();
     try {
-      const { id } = await uploadFile(soFile, 'shoutout', meta, p => ui.progress(p));
-      ui.done(); celebrate(true);
+      const { id } = await uploadFile(soFile, 'shoutout', meta, p => { ui.progress(p); ov.progress(p); });
+      ui.done(); ov.done(); celebrate(true);
       setupShare(meta, id);
-      setTimeout(() => soStep(3), 600);
+      setTimeout(() => { ov.hide(); soStep(3); }, 900);
     } catch(e){
-      ui.fail(e.fatal ? e.message : 'Upload failed – check your connection', e.fatal ? null : () => enqueue(run));
+      const retry = e.fatal ? null : () => enqueue(run);
+      ui.fail(e.fatal ? e.message : 'Upload failed – check your connection', retry);
+      ov.fail(e.fatal ? e.message : 'Check your connection and try again.', retry);
       $('#soRetake').disabled = false;
     }
   };
   enqueue(run);
 });
+/* Big progress display right on top of the video, so senders can see it's uploading */
+function soOverlay(){
+  const box = $('#soOverlay'); let shown = 0;
+  const set = (pct, msg, sub, cls) => {
+    box.className = 'upov' + (cls ? ' ' + cls : '');
+    $('#soPct').textContent = pct; $('#soOvMsg').textContent = msg; $('#soOvSub').textContent = sub;
+  };
+  return {
+    start(){
+      shown = 0; soVideo.controls = false; box.hidden = false; $('#soOvRetry').hidden = true;
+      $('#soOvBar').style.width = '2%';
+      set('0%', 'Uploading your shout-out…', 'Keep this screen open until it finishes.');
+      $('#soPreview').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    },
+    progress(p){
+      shown = Math.max(shown, Math.min(1, p));
+      $('#soOvBar').style.width = Math.max(2, shown * 100).toFixed(1) + '%';
+      $('#soPct').textContent = Math.min(99, Math.round(shown * 100)) + '%';
+      if (shown >= 1) $('#soOvMsg').textContent = 'Finishing up…';
+    },
+    done(){ $('#soOvBar').style.width = '100%'; set('✓', 'Uploaded!', 'Your shout-out is saved.', 'done'); },
+    fail(msg, onRetry){
+      set('⚠️', 'Upload didn\'t finish', msg, 'error');
+      const b = $('#soOvRetry'); b.hidden = !onRetry; b.onclick = onRetry;
+      if (!onRetry) setTimeout(() => this.hide(), 4000);
+    },
+    hide(){ box.hidden = true; soVideo.controls = true; },
+  };
+}
 /* After upload: hand the recipient's link to the sender's own Messages / Mail / share sheet */
 function setupShare(meta, id){
   document.querySelectorAll('.soName').forEach(el => el.textContent = meta.to);

@@ -37,7 +37,13 @@
   blockquote{margin:16px 0 0;padding:14px 16px;border-radius:14px;background:rgba(255,49,50,.1);border:1px solid rgba(255,49,50,.3);font-size:15px;line-height:1.45;font-weight:600;text-align:left}
   .player{margin:18px auto 0;width:100%;max-width:400px;aspect-ratio:9/16;max-height:70vh;border-radius:18px;overflow:hidden;background:#000;border:1px solid rgba(255,255,255,.14);box-shadow:0 14px 40px rgba(0,0,0,.4)}
   .player iframe,.player video{width:100%;height:100%;border:0;display:block;background:#000}
-  .player video{object-fit:contain}
+  .wait{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:24px;background:linear-gradient(180deg,#121c48,#0a1230)}
+  .wait .gift{font-size:46px;animation:bob 1.6s ease-in-out infinite}
+  .wait b{font-size:18px;font-weight:900}
+  .wait span{font-size:14px;color:var(--muted);line-height:1.45;font-weight:500;max-width:28ch}
+  .spin{width:28px;height:28px;margin-top:6px;border-radius:50%;border:3px solid rgba(248,210,48,.25);border-top-color:var(--gold);animation:spin .9s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  @keyframes bob{50%{transform:translateY(-6px)}}
   .note{margin:10px 0 0;font-size:12.5px;color:#8f98c2;font-weight:500}
   .btn{display:flex;align-items:center;justify-content:center;gap:10px;min-height:56px;margin-top:18px;padding:14px 18px;border-radius:16px;
     font-weight:800;font-size:16px;text-decoration:none;background:var(--gold);color:var(--navy);box-shadow:0 10px 24px rgba(248,210,48,.25)}
@@ -61,9 +67,13 @@
     <blockquote id="msg" hidden></blockquote>
 
     <div class="player" id="player">
-      <video id="vid" controls playsinline preload="metadata" title="Shout-out video"></video>
+      <div class="wait" id="wait">
+        <div class="gift" aria-hidden="true">🎁</div>
+        <b>Your video is almost ready…</b>
+        <span>It's being wrapped up for you and will appear here automatically, usually within a minute.</span>
+        <div class="spin" aria-hidden="true"></div>
+      </div>
     </div>
-    <p class="note" id="note" hidden>If it says the video is still processing, check back in a minute, or tap Download Video below.</p>
 
     <a class="btn" id="dl" href="#">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12m0 0-4.5-4.5M12 16l4.5-4.5"/><path d="M4 17v1.5A2.5 2.5 0 0 0 6.5 21h11a2.5 2.5 0 0 0 2.5-2.5V17"/></svg>
@@ -96,34 +106,31 @@ function show(info){
   if (first) $('#title').firstChild.textContent = first + ', you got a ';   // text node → no HTML injection
   if (info.from) { $('#fromLine').innerHTML = 'Recorded for you by <b></b>'; $('#fromLine b').textContent = info.from; }
   if (info.message) { $('#msg').textContent = '“' + info.message + '”'; $('#msg').hidden = false; }
-  const direct = 'https://drive.usercontent.google.com/download?id=' + encodeURIComponent(id) + '&export=download';
-  $('#dl').href = direct;
-  playDirect(direct);
+  $('#dl').href = 'https://drive.usercontent.google.com/download?id=' + encodeURIComponent(id) + '&export=download';
+  if (info.ready) showPlayer(); else waitForVideo();
   $('#found').hidden = false;
   if (first) document.title = `${first}, you got a shout-out! · Stellar Holiday Party`;
 }
 
-/* Play the original file straight from Drive – works the moment the upload finishes, with no
-   waiting for Google's video processing. If this phone can't play it that way (very large file,
-   or a format it can't decode), fall back to Google's own player. */
-function playDirect(src){
-  const v = $('#vid');
-  let settled = false;
-  const fallback = () => {
-    if (settled) return; settled = true;
-    const f = document.createElement('iframe');
-    f.src = 'https://drive.google.com/file/d/' + encodeURIComponent(id) + '/preview';
-    f.allow = 'autoplay; fullscreen'; f.allowFullscreen = true; f.title = 'Shout-out video';
-    v.removeAttribute('src'); v.load(); v.replaceWith(f);
-    $('#note').hidden = false;
+/* Google needs a minute to process a new video. Until it's ready we show our own
+   "almost ready" card (instead of Google's grey error) and swap in the player automatically. */
+function showPlayer(){
+  const f = document.createElement('iframe');
+  f.src = 'https://drive.google.com/file/d/' + encodeURIComponent(id) + '/preview';
+  f.allow = 'autoplay; fullscreen'; f.allowFullscreen = true; f.title = 'Shout-out video';
+  $('#player').replaceChildren(f);
+}
+function waitForVideo(){
+  const t0 = Date.now();
+  const check = async () => {
+    try {
+      const r = await fetch(ENDPOINT + '?action=shoutout&id=' + encodeURIComponent(id)).then(r => r.json());
+      if (r.ok && r.ready) return showPlayer();
+    } catch (e) { /* keep trying */ }
+    if (Date.now() - t0 > 10 * 60000) return showPlayer();   // give up waiting after 10 min
+    setTimeout(check, 6000);
   };
-  v.addEventListener('loadedmetadata', () => {
-    if (v.videoWidth === 0 && v.videoHeight === 0) return fallback();   // audio only = codec not supported
-    settled = true;
-  });
-  v.addEventListener('error', fallback);
-  v.src = src + '#t=0.001';   // #t nudges iOS to show the first frame instead of a black box
-  setTimeout(() => { if (!settled && v.readyState === 0) fallback(); }, 12000);
+  setTimeout(check, 6000);
 }
 
 if (!/^[\w-]{20,}$/.test(id)) show(null);
